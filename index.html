@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>年休計算・管理アプリ | 小学校教員向け</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Noto Sans JP -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+            background-color: #f8fafc;
+            color: #1e293b;
+        }
+        .progress-bar-fill {
+            transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.4s ease;
+        }
+        @keyframes slideInUp {
+            from { transform: translateY(100%); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .toast-enter {
+            animation: slideInUp 0.25s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen pb-12">
+
+    <!-- ヘッダー -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div id="headerIcon" class="w-9 h-9 rounded-xl bg-teal-600 text-white flex items-center justify-center shadow-sm transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold text-slate-800 leading-tight">年休計算・管理アプリ</h1>
+                    <p class="text-xs text-slate-500">1日＝5.5h ／ 時間年休換算 1日＝6h（上限60h）</p>
+                </div>
+            </div>
+            <button id="toggleSettingsBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+                <span>初期設定</span>
+            </button>
+        </div>
+    </header>
+
+    <main class="max-w-4xl mx-auto px-4 sm:px-6 mt-6 space-y-6">
+
+        <!-- 初期設定パネル（折りたたみ可能） -->
+        <section id="settingsPanel" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 transition-all">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                    <span class="accent-bar w-1.5 h-5 bg-teal-600 rounded-full transition-colors"></span>
+                    初期設定（付与日数・繰越・テーマ）
+                </h2>
+                <span class="text-xs text-slate-400">変更すると自動保存されます</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <!-- 今年度付与日数 -->
+                <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80">
+                    <label for="grantDays" class="block text-xs font-semibold text-slate-600 mb-1.5">今年度付与日数（日）</label>
+                    <input type="number" id="grantDays" min="0" max="40" value="20" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500">
+                </div>
+                <!-- 前年度からの繰越 -->
+                <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80">
+                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">前年度繰越（残年休）</label>
+                    <div class="flex items-center gap-2">
+                        <div class="flex-1 flex items-center gap-1">
+                            <input type="number" id="carryDays" min="0" max="40" value="0" class="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500">
+                            <span class="text-xs text-slate-600 font-medium">日</span>
+                        </div>
+                        <div class="flex-1 flex items-center gap-1">
+                            <input type="number" id="carryHours" min="0" max="5" value="0" class="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500">
+                            <span class="text-xs text-slate-600 font-medium">時間</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- テーマカラー設定 -->
+            <div class="mt-4 pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-2">テーマカラー切り替え</label>
+                    <div class="flex flex-wrap gap-2" id="themeSelector">
+                        <button type="button" data-theme="emerald" class="theme-btn flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-all">
+                            <span class="w-3.5 h-3.5 rounded-full bg-teal-600"></span>エメラルド
+                        </button>
+                        <button type="button" data-theme="sky" class="theme-btn flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-all">
+                            <span class="w-3.5 h-3.5 rounded-full bg-sky-600"></span>スカイブルー
+                        </button>
+                        <button type="button" data-theme="amber" class="theme-btn flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-all">
+                            <span class="w-3.5 h-3.5 rounded-full bg-amber-500"></span>アンバー
+                        </button>
+                        <button type="button" data-theme="violet" class="theme-btn flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-all">
+                            <span class="w-3.5 h-3.5 rounded-full bg-violet-600"></span>バイオレット
+                        </button>
+                        <button type="button" data-theme="rose" class="theme-btn flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-all">
+                            <span class="w-3.5 h-3.5 rounded-full bg-rose-600"></span>ローズ
+                        </button>
+                    </div>
+                </div>
+                <div class="sm:text-right">
+                    <button id="resetAllDataBtn" type="button" class="px-3.5 py-2 text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition-colors">
+                        全データを初期化
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 1. ダッシュボード（一目瞭然表示） -->
+        <section class="grid grid-cols-1 md:grid-cols-12 gap-4">
+            <!-- メインカード：現在の残年休 -->
+            <div id="mainCard" class="md:col-span-7 bg-white rounded-2xl border-2 border-teal-500 p-6 shadow-sm flex flex-col justify-between transition-colors">
+                <div>
+                    <div class="flex items-center justify-between">
+                        <span id="mainCardLabel" class="text-teal-700 text-xs sm:text-sm font-bold tracking-wide">現在の残年休</span>
+                        <span id="totalInitialBadge" class="px-2.5 py-0.5 bg-slate-100 rounded-full text-xs font-medium text-slate-600">合計持ち数: 20日0時間</span>
+                    </div>
+                    <div class="mt-3 flex items-baseline gap-2">
+                        <span id="remDays" class="text-5xl sm:text-6xl font-bold tracking-tight text-slate-800">20</span>
+                        <span class="text-xl sm:text-2xl font-medium text-slate-600">日</span>
+                        <span class="text-xl sm:text-2xl font-medium text-slate-400 mx-0.5">と</span>
+                        <span id="remHours" class="text-5xl sm:text-6xl font-bold tracking-tight text-slate-800">0</span>
+                        <span class="text-xl sm:text-2xl font-medium text-slate-600">時間</span>
+                    </div>
+                </div>
+                <div class="mt-5 pt-4 border-t border-slate-100 grid grid-cols-2 gap-3 text-xs sm:text-sm">
+                    <div>
+                        <span class="text-slate-500 block text-xs">これまでの取得合計（1日年休）</span>
+                        <span id="usedFullDaysText" class="font-bold text-base text-slate-800">0日</span>
+                        <span id="usedFullDaysHoursText" class="text-slate-400 text-xs ml-1">(0h)</span>
+                    </div>
+                    <div>
+                        <span class="text-slate-500 block text-xs">これまでの取得合計（時間年休）</span>
+                        <span id="usedHourlyText" class="font-bold text-base text-slate-800">0時間</span>
+                        <span id="usedHourlyConvertedText" class="text-slate-400 text-xs ml-1">(0日0時間分)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- サブカード：時間年休の残り枠 -->
+            <div class="md:col-span-5 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <h2 class="text-sm font-bold text-slate-700">時間年休の残り枠</h2>
+                        <span class="text-xs font-medium text-slate-500">最大 60時間</span>
+                    </div>
+                    <p class="text-xs text-slate-400 mb-4">10日分（1日=6時間換算）まで取得可能</p>
+
+                    <div class="flex items-baseline gap-1.5 mb-3">
+                        <span class="text-xs font-medium text-slate-500">あと</span>
+                        <span id="remHourlyQuota" class="text-4xl font-bold text-slate-800">60</span>
+                        <span class="text-base font-medium text-slate-600">時間</span>
+                        <span class="text-xs text-slate-400 ml-auto" id="hourlyUsedRatio">0 / 60h 使用</span>
+                    </div>
+
+                    <!-- プログレスバー -->
+                    <div class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden border border-slate-200/60">
+                        <div id="hourlyProgressBar" class="progress-bar-fill h-full bg-emerald-500 rounded-full" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <div id="hourlyStatusNote" class="mt-4 text-xs text-slate-500 bg-slate-50 rounded-xl p-3 border border-slate-100">
+                    時間年休は余裕があります。
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. クイック取得入力エリア -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+            <h2 class="text-base font-bold text-slate-800 flex items-center gap-2 mb-4">
+                <span class="accent-bar w-1.5 h-5 bg-teal-600 rounded-full transition-colors"></span>
+                年休を取得する（クイック入力）
+            </h2>
+
+            <!-- 日付・メモ入力 -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+                <div>
+                    <label for="inputDate" class="block text-xs font-semibold text-slate-600 mb-1">取得日</label>
+                    <input type="date" id="inputDate" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:bg-white">
+                </div>
+                <div>
+                    <label for="inputMemo" class="block text-xs font-semibold text-slate-600 mb-1">メモ（任意）</label>
+                    <input type="text" id="inputMemo" placeholder="例：通院、私用、参観日など" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:bg-white">
+                </div>
+            </div>
+
+            <!-- 取得ボタン群 -->
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+                <!-- 1日年休ボタン -->
+                <div class="md:col-span-5">
+                    <button id="addFullDayBtn" type="button" class="w-full h-full min-h-[64px] px-4 py-3 bg-teal-600 hover:bg-teal-700 active:scale-[0.99] text-white rounded-xl font-bold shadow-sm transition-all flex items-center justify-center gap-2.5">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                        </svg>
+                        <div class="text-left">
+                            <div class="text-sm sm:text-base leading-tight">+ 1日年休を1日取得</div>
+                            <div class="text-xs text-white/80 font-normal">1日（5.5時間相当）消費</div>
+                        </div>
+                    </button>
+                </div>
+
+                <!-- 時間年休ボタン群 -->
+                <div class="md:col-span-7 bg-slate-50 p-3.5 rounded-xl border border-slate-200/80">
+                    <div class="text-xs font-semibold text-slate-600 mb-2.5">時間年休を取得（1〜5時間）</div>
+                    <div class="grid grid-cols-5 gap-2">
+                        <button type="button" data-hours="1" class="hourly-btn py-2.5 px-1 bg-white hover:bg-slate-100 active:scale-95 border border-slate-200 rounded-xl text-sm font-bold text-slate-700 shadow-sm transition-all">1時間</button>
+                        <button type="button" data-hours="2" class="hourly-btn py-2.5 px-1 bg-white hover:bg-slate-100 active:scale-95 border border-slate-200 rounded-xl text-sm font-bold text-slate-700 shadow-sm transition-all">2時間</button>
+                        <button type="button" data-hours="3" class="hourly-btn py-2.5 px-1 bg-white hover:bg-slate-100 active:scale-95 border border-slate-200 rounded-xl text-sm font-bold text-slate-700 shadow-sm transition-all">3時間</button>
+                        <button type="button" data-hours="4" class="hourly-btn py-2.5 px-1 bg-white hover:bg-slate-100 active:scale-95 border border-slate-200 rounded-xl text-sm font-bold text-slate-700 shadow-sm transition-all">4時間</button>
+                        <button type="button" data-hours="5" class="hourly-btn py-2.5 px-1 bg-white hover:bg-slate-100 active:scale-95 border border-slate-200 rounded-xl text-sm font-bold text-slate-700 shadow-sm transition-all">5時間</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. 取得履歴リスト -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                    <span class="accent-bar w-1.5 h-5 bg-teal-600 rounded-full transition-colors"></span>
+                    取得履歴
+                    <span id="historyCount" class="ml-1 px-2 py-0.5 text-xs font-semibold bg-slate-100 text-slate-600 rounded-full">0件</span>
+                </h2>
+            </div>
+
+            <div id="historyList" class="divide-y divide-slate-100">
+                <!-- JSで動的に描画 -->
+            </div>
+            <div id="emptyHistory" class="py-10 text-center text-slate-400 text-sm">
+                まだ取得履歴はありません。上のボタンから年休を記録できます。
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 通知トースト -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 left-5 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- 全データ初期化確認モーダル -->
+    <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl">
+            <h3 class="text-lg font-bold text-slate-800 mb-2">全データを初期化しますか？</h3>
+            <p class="text-sm text-slate-600 mb-6">初期設定（付与日数・繰越・テーマ）とすべての取得履歴がリセットされます。</p>
+            <div class="flex justify-end gap-3">
+                <button id="cancelResetBtn" type="button" class="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors">キャンセル</button>
+                <button id="confirmResetBtn" type="button" class="px-4 py-2 text-sm font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition-colors">初期化する</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            const STORAGE_KEY = 'elementary_school_leave_app_v2';
+            const HOURS_PER_DAY_FOR_HOURLY = 6; // 時間年休換算：1日 = 6時間
+            const HOURS_PER_FULL_DAY_DISPLAY = 5.5; // 日年休表示用：1日 = 5.5時間
+            const MAX_HOURLY_LIMIT = 60; // 時間年休上限：60時間（10日分）
+
+            // テーマカラー定義
+            const THEMES = {
+                emerald: {
+                    border: 'border-teal-500',
+                    text: 'text-teal-700',
+                    btn: 'bg-teal-600 hover:bg-teal-700',
+                    accent: 'bg-teal-600',
+                    badge: 'bg-teal-100 text-teal-800 border-teal-200',
+                    ring: 'ring-teal-500 border-teal-500'
+                },
+                sky: {
+                    border: 'border-sky-500',
+                    text: 'text-sky-700',
+                    btn: 'bg-sky-600 hover:bg-sky-700',
+                    accent: 'bg-sky-600',
+                    badge: 'bg-sky-100 text-sky-800 border-sky-200',
+                    ring: 'ring-sky-500 border-sky-500'
+                },
+                amber: {
+                    border: 'border-amber-500',
+                    text: 'text-amber-700',
+                    btn: 'bg-amber-500 hover:bg-amber-600',
+                    accent: 'bg-amber-500',
+                    badge: 'bg-amber-100 text-amber-800 border-amber-200',
+                    ring: 'ring-amber-500 border-amber-500'
+                },
+                violet: {
+                    border: 'border-violet-500',
+                    text: 'text-violet-700',
+                    btn: 'bg-violet-600 hover:bg-violet-700',
+                    accent: 'bg-violet-600',
+                    badge: 'bg-violet-100 text-violet-800 border-violet-200',
+                    ring: 'ring-violet-500 border-violet-500'
+                },
+                rose: {
+                    border: 'border-rose-500',
+                    text: 'text-rose-700',
+                    btn: 'bg-rose-600 hover:bg-rose-700',
+                    accent: 'bg-rose-600',
+                    badge: 'bg-rose-100 text-rose-800 border-rose-200',
+                    ring: 'ring-rose-500 border-rose-500'
+                }
+            };
+
+            const DEFAULT_STATE = {
+                settings: {
+                    grantDays: 20,
+                    carryDays: 0,
+                    carryHours: 0,
+                    theme: 'emerald'
+                },
+                history: []
+            };
+
+            let state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+
+            const el = {
+                headerIcon: document.getElementById('headerIcon'),
+                mainCard: document.getElementById('mainCard'),
+                mainCardLabel: document.getElementById('mainCardLabel'),
+                accentBars: document.querySelectorAll('.accent-bar'),
+                themeBtns: document.querySelectorAll('.theme-btn'),
+                toggleSettingsBtn: document.getElementById('toggleSettingsBtn'),
+                settingsPanel: document.getElementById('settingsPanel'),
+                grantDays: document.getElementById('grantDays'),
+                carryDays: document.getElementById('carryDays'),
+                carryHours: document.getElementById('carryHours'),
+                resetAllDataBtn: document.getElementById('resetAllDataBtn'),
+
+                remDays: document.getElementById('remDays'),
+                remHours: document.getElementById('remHours'),
+                totalInitialBadge: document.getElementById('totalInitialBadge'),
+                usedFullDaysText: document.getElementById('usedFullDaysText'),
+                usedFullDaysHoursText: document.getElementById('usedFullDaysHoursText'),
+                usedHourlyText: document.getElementById('usedHourlyText'),
+                usedHourlyConvertedText: document.getElementById('usedHourlyConvertedText'),
+
+                remHourlyQuota: document.getElementById('remHourlyQuota'),
+                hourlyUsedRatio: document.getElementById('hourlyUsedRatio'),
+                hourlyProgressBar: document.getElementById('hourlyProgressBar'),
+                hourlyStatusNote: document.getElementById('hourlyStatusNote'),
+
+                inputDate: document.getElementById('inputDate'),
+                inputMemo: document.getElementById('inputMemo'),
+                addFullDayBtn: document.getElementById('addFullDayBtn'),
+                hourlyBtns: document.querySelectorAll('.hourly-btn'),
+
+                historyList: document.getElementById('historyList'),
+                emptyHistory: document.getElementById('emptyHistory'),
+                historyCount: document.getElementById('historyCount'),
+
+                toastContainer: document.getElementById('toastContainer'),
+                confirmModal: document.getElementById('confirmModal'),
+                cancelResetBtn: document.getElementById('cancelResetBtn'),
+                confirmResetBtn: document.getElementById('confirmResetBtn')
+            };
+
+            function init() {
+                el.inputDate.value = new Date().toISOString().split('T')[0];
+                loadState();
+                syncSettingsInputs();
+                bindEvents();
+                render();
+            }
+
+            function loadState() {
+                try {
+                    const saved = localStorage.getItem(STORAGE_KEY);
+                    if (saved) {
+                        const parsed = JSON.parse(saved);
+                        if (parsed && parsed.settings && Array.isArray(parsed.history)) {
+                            state = parsed;
+                            if (!state.settings.theme || !THEMES[state.settings.theme]) {
+                                state.settings.theme = 'emerald';
+                            }
+                        }
+                    }
+                } catch (e) {
+                    console.error('データの読み込みに失敗しました:', e);
+                }
+            }
+
+            function saveState() {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                } catch (e) {
+                    console.error('データの保存に失敗しました:', e);
+                }
+            }
+
+            function syncSettingsInputs() {
+                el.grantDays.value = state.settings.grantDays;
+                el.carryDays.value = state.settings.carryDays;
+                el.carryHours.value = state.settings.carryHours;
+            }
+
+            function bindEvents() {
+                el.toggleSettingsBtn.addEventListener('click', () => {
+                    el.settingsPanel.classList.toggle('hidden');
+                });
+
+                [el.grantDays, el.carryDays, el.carryHours].forEach(input => {
+                    input.addEventListener('input', () => {
+                        let gDays = Math.max(0, parseInt(el.grantDays.value, 10) || 0);
+                        let cDays = Math.max(0, parseInt(el.carryDays.value, 10) || 0);
+                        let cHours = Math.min(5, Math.max(0, parseInt(el.carryHours.value, 10) || 0));
+
+                        state.settings.grantDays = gDays;
+                        state.settings.carryDays = cDays;
+                        state.settings.carryHours = cHours;
+                        saveState();
+                        render();
+                    });
+                });
+
+                el.themeBtns.forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const selectedTheme = btn.dataset.theme;
+                        if (THEMES[selectedTheme]) {
+                            state.settings.theme = selectedTheme;
+                            saveState();
+                            render();
+                        }
+                    });
+                });
+
+                el.addFullDayBtn.addEventListener('click', () => {
+                    addLeave('full', HOURS_PER_DAY_FOR_HOURLY);
+                });
+
+                el.hourlyBtns.forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const hours = parseInt(btn.dataset.hours, 10);
+                        addLeave('hourly', hours);
+                    });
+                });
+
+                el.resetAllDataBtn.addEventListener('click', () => {
+                    el.confirmModal.classList.remove('hidden');
+                });
+
+                el.cancelResetBtn.addEventListener('click', () => {
+                    el.confirmModal.classList.add('hidden');
+                });
+
+                el.confirmResetBtn.addEventListener('click', () => {
+                    state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+                    saveState();
+                    syncSettingsInputs();
+                    render();
+                    el.confirmModal.classList.add('hidden');
+                    showToast('全データを初期化しました。', 'success');
+                });
+            }
+
+            function calculateSummary() {
+                const { grantDays, carryDays, carryHours } = state.settings;
+                const totalInitialHours = (grantDays + carryDays) * HOURS_PER_DAY_FOR_HOURLY + carryHours;
+
+                let usedFullDays = 0;
+                let usedHourlyHours = 0;
+
+                state.history.forEach(item => {
+                    if (item.type === 'full') {
+                        usedFullDays += 1;
+                    } else if (item.type === 'hourly') {
+                        usedHourlyHours += item.hours;
+                    }
+                });
+
+                const totalUsedConvertedHours = (usedFullDays * HOURS_PER_DAY_FOR_HOURLY) + usedHourlyHours;
+                const remainingTotalHours = totalInitialHours - totalUsedConvertedHours;
+
+                const remDays = Math.floor(Math.max(0, remainingTotalHours) / HOURS_PER_DAY_FOR_HOURLY);
+                const remHours = Math.max(0, remainingTotalHours) % HOURS_PER_DAY_FOR_HOURLY;
+                const remHourlyQuota = Math.max(0, MAX_HOURLY_LIMIT - usedHourlyHours);
+
+                return {
+                    totalInitialHours,
+                    usedFullDays,
+                    usedHourlyHours,
+                    totalUsedConvertedHours,
+                    remainingTotalHours,
+                    remDays,
+                    remHours,
+                    remHourlyQuota
+                };
+            }
+
+            function addLeave(type, hours) {
+                const date = el.inputDate.value || new Date().toISOString().split('T')[0];
+                const memo = el.inputMemo.value.trim();
+                const summary = calculateSummary();
+
+                if (summary.remainingTotalHours < hours) {
+                    showToast('残年休が不足しているため取得できません。', 'error');
+                    return;
+                }
+
+                if (type === 'hourly' && summary.remHourlyQuota < hours) {
+                    showToast(`時間年休の上限（${MAX_HOURLY_LIMIT}時間）を超えるため取得できません。`, 'error');
+                    return;
+                }
+
+                const newRecord = {
+                    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+                    date,
+                    type,
+                    hours,
+                    memo
+                };
+
+                state.history.unshift(newRecord);
+                el.inputMemo.value = '';
+                saveState();
+                render();
+
+                const label = type === 'full' ? '1日年休（1日）' : `時間年休（${hours}時間）`;
+                showToast(`${label}を記録しました。`, 'success');
+            }
+
+            function deleteRecord(id) {
+                state.history = state.history.filter(item => item.id !== id);
+                saveState();
+                render();
+                showToast('履歴を1件取り消しました。', 'info');
+            }
+
+            function applyTheme() {
+                const themeKey = state.settings.theme || 'emerald';
+                const t = THEMES[themeKey] || THEMES.emerald;
+
+                const allBorders = Object.values(THEMES).map(x => x.border);
+                const allTexts = Object.values(THEMES).map(x => x.text);
+                const allBtns = Object.values(THEMES).flatMap(x => x.btn.split(' '));
+                const allAccents = Object.values(THEMES).map(x => x.accent);
+                const allRings = Object.values(THEMES).flatMap(x => x.ring.split(' '));
+
+                el.mainCard.classList.remove(...allBorders);
+                el.mainCard.classList.add(t.border);
+
+                el.mainCardLabel.classList.remove(...allTexts);
+                el.mainCardLabel.classList.add(t.text);
+
+                el.addFullDayBtn.classList.remove(...allBtns);
+                el.addFullDayBtn.classList.add(...t.btn.split(' '));
+
+                el.headerIcon.classList.remove(...allAccents);
+                el.headerIcon.classList.add(t.accent);
+
+                el.accentBars.forEach(bar => {
+                    bar.classList.remove(...allAccents);
+                    bar.classList.add(t.accent);
+                });
+
+                el.themeBtns.forEach(btn => {
+                    btn.classList.remove('ring-2', ...allRings);
+                    if (btn.dataset.theme === themeKey) {
+                        btn.classList.add('ring-2', ...t.ring.split(' '));
+                    }
+                });
+            }
+
+            function render() {
+                applyTheme();
+                const s = calculateSummary();
+                const { grantDays, carryDays, carryHours } = state.settings;
+                const currentTheme = THEMES[state.settings.theme || 'emerald'] || THEMES.emerald;
+
+                const initDays = grantDays + carryDays;
+                el.totalInitialBadge.textContent = `合計持ち数: ${initDays}日${carryHours}時間`;
+
+                el.remDays.textContent = s.remDays;
+                el.remHours.textContent = s.remHours;
+
+                el.usedFullDaysText.textContent = `${s.usedFullDays}日`;
+                el.usedFullDaysHoursText.textContent = `(${(s.usedFullDays * HOURS_PER_FULL_DAY_DISPLAY).toFixed(1).replace(/\.0$/, '')}h)`;
+
+                const convDays = Math.floor(s.usedHourlyHours / HOURS_PER_DAY_FOR_HOURLY);
+                const convHours = s.usedHourlyHours % HOURS_PER_DAY_FOR_HOURLY;
+                el.usedHourlyText.textContent = `${s.usedHourlyHours}時間`;
+                el.usedHourlyConvertedText.textContent = `(${convDays}日${convHours}時間分)`;
+
+                el.remHourlyQuota.textContent = s.remHourlyQuota;
+                el.hourlyUsedRatio.textContent = `${s.usedHourlyHours} / ${MAX_HOURLY_LIMIT}h 使用`;
+
+                const percent = Math.min(100, Math.round((s.usedHourlyHours / MAX_HOURLY_LIMIT) * 100));
+                el.hourlyProgressBar.style.width = `${percent}%`;
+
+                el.hourlyProgressBar.classList.remove('bg-emerald-500', 'bg-amber-500', 'bg-rose-500');
+                if (percent >= 90) {
+                    el.hourlyProgressBar.classList.add('bg-rose-500');
+                    el.hourlyStatusNote.textContent = s.remHourlyQuota === 0
+                        ? '時間年休の上限に達しました。今後は1日年休のみ取得可能です。'
+                        : '時間年休の上限まであとわずかです。';
+                    el.hourlyStatusNote.className = 'mt-4 text-xs text-rose-700 bg-rose-50 rounded-xl p-3 border border-rose-100';
+                } else if (percent >= 70) {
+                    el.hourlyProgressBar.classList.add('bg-amber-500');
+                    el.hourlyStatusNote.textContent = '時間年休の残り枠が30%以下になっています。';
+                    el.hourlyStatusNote.className = 'mt-4 text-xs text-amber-700 bg-amber-50 rounded-xl p-3 border border-amber-100';
+                } else {
+                    el.hourlyProgressBar.classList.add('bg-emerald-500');
+                    el.hourlyStatusNote.textContent = '時間年休は余裕があります。';
+                    el.hourlyStatusNote.className = 'mt-4 text-xs text-slate-500 bg-slate-50 rounded-xl p-3 border border-slate-100';
+                }
+
+                el.historyCount.textContent = `${state.history.length}件`;
+                el.historyList.innerHTML = '';
+
+                if (state.history.length === 0) {
+                    el.emptyHistory.classList.remove('hidden');
+                } else {
+                    el.emptyHistory.classList.add('hidden');
+                    state.history.forEach(item => {
+                        const row = document.createElement('div');
+                        row.className = 'py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/70 px-2 rounded-xl transition-colors';
+
+                        const isFull = item.type === 'full';
+                        const badgeClass = isFull
+                            ? currentTheme.badge
+                            : 'bg-indigo-100 text-indigo-800 border-indigo-200';
+                        const badgeText = isFull ? '1日年休' : `時間年休 ${item.hours}時間`;
+
+                        row.innerHTML = `
+                            <div class="flex items-center gap-3 min-w-0">
+                                <span class="text-xs font-medium text-slate-500 whitespace-nowrap">${escapeHtml(item.date)}</span>
+                                <span class="px-2.5 py-1 text-xs font-bold rounded-lg border ${badgeClass} whitespace-nowrap">${badgeText}</span>
+                                <span class="text-sm text-slate-700 truncate">${item.memo ? escapeHtml(item.memo) : '<span class="text-slate-300 text-xs">メモなし</span>'}</span>
+                            </div>
+                            <button type="button" class="delete-btn shrink-0 p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors" title="この記録を取り消す">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                </svg>
+                            </button>
+                        `;
+
+                        row.querySelector('.delete-btn').addEventListener('click', () => deleteRecord(item.id));
+                        el.historyList.appendChild(row);
+                    });
+                }
+            }
+
+            function showToast(message, type = 'info') {
+                const toast = document.createElement('div');
+                const colors = {
+                    success: 'bg-teal-700 text-white',
+                    error: 'bg-rose-600 text-white',
+                    warning: 'bg-amber-600 text-white',
+                    info: 'bg-slate-800 text-white'
+                };
+                toast.className = `toast-enter pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center justify-between gap-2 ${colors[type] || colors.info}`;
+                toast.textContent = message;
+
+                el.toastContainer.appendChild(toast);
+                setTimeout(() => {
+                    toast.style.opacity = '0';
+                    toast.style.transition = 'opacity 0.3s ease';
+                    setTimeout(() => toast.remove(), 300);
+                }, 3200);
+            }
+
+            function escapeHtml(str) {
+                return str.replace(/[&<>"']/g, m => ({
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    '"': '&quot;',
+                    "'": '&#39;'
+                }[m]));
+            }
+
+            init();
+        })();
+    </script>
+</body>
+</html>
